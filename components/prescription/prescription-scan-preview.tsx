@@ -59,6 +59,7 @@ interface PrescriptionScanPreviewProps {
   onConfirm: (editedData: CreatePrescriptionRequest) => void;
   onRescan: () => void;
   isSubmitting?: boolean;
+  errorMessage?: string | null;
   showStorageNotice?: boolean;
   showPatientEmailInput?: boolean;
   patientEmailHelperText?: string;
@@ -71,6 +72,7 @@ export function PrescriptionScanPreview({
   onConfirm,
   onRescan,
   isSubmitting = false,
+  errorMessage = null,
   showStorageNotice = false,
   showPatientEmailInput = true,
   patientEmailHelperText = "Hệ thống sẽ gửi email xác nhận nếu có địa chỉ.",
@@ -158,6 +160,12 @@ export function PrescriptionScanPreview({
       className="space-y-6"
     >
       <MedicalSafetyNotice />
+      {errorMessage && (
+        <div role="alert" className="flex items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3">
+          <AlertTriangle className="h-5 w-5 shrink-0 text-destructive" />
+          <p className="text-sm text-destructive">{errorMessage}</p>
+        </div>
+      )}
       {/* AI Banner */}
       <div className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 dark:border-primary/20 dark:bg-primary/10">
         <Bot className="h-5 w-5 shrink-0 text-primary" />

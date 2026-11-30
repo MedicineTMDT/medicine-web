@@ -62,6 +62,7 @@ import {
   Eye,
   FileText,
   Loader2,
+  Minus,
   Pencil,
   Pill,
   Plus,
@@ -94,6 +95,11 @@ const PATIENT_EMAIL_CONFIRMATION_TEXT =
 const CALENDAR_OWNERSHIP_NOTE_TEXT =
   "Lịch Google Calendar sẽ được tạo trên tài khoản của bạn.";
 
+function prescriptionErrorMessage(error: unknown): string {
+  if (error && typeof error === "object" && "message" in error && typeof error.message === "string") return error.message;
+  return "Không thể tạo đơn thuốc. Vui lòng thử lại.";
+}
+
 export function PrescriptionPageScreen() {
   const { user, isAuthenticated } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
@@ -113,6 +119,7 @@ export function PrescriptionPageScreen() {
   const [createStep, setCreateStep] = useState<CreateStep>("manual");
   const [scannedData, setScannedData] = useState<CreatePrescriptionRequest | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
   
   // List of drugs added to the prescription
   const [drugList, setDrugList] = useState<DrugEntry[]>([]);
@@ -205,6 +212,7 @@ export function PrescriptionPageScreen() {
   };
 
   const handleScanConfirm = async (editedData: CreatePrescriptionRequest) => {
+    setScanError(null);
     try {
       const result = await createMutation.mutateAsync(editedData);
       const prescription = (result as any).result || result;
@@ -215,6 +223,7 @@ export function PrescriptionPageScreen() {
       }
     } catch (err) {
       console.error("Error creating prescription from scan:", err);
+      setScanError(prescriptionErrorMessage(err));
     }
   };
 
@@ -329,6 +338,7 @@ export function PrescriptionPageScreen() {
   };
 
   const createPrescription = async (values: CreatePrescriptionFormValues) => {
+    setCreateError(null);
     try {
       console.log("Creating prescription with values:", values);
       const result = await createMutation.mutateAsync(values);
@@ -347,6 +357,7 @@ export function PrescriptionPageScreen() {
       }
     } catch (error) {
       console.error("Error creating prescription:", error);
+      setCreateError(prescriptionErrorMessage(error));
     }
   };
 
@@ -612,6 +623,7 @@ export function PrescriptionPageScreen() {
                 >
                   <PrescriptionScanPreview
                     scannedData={scannedData}
+                    errorMessage={scanError}
                     onConfirm={handleScanConfirm}
                     onRescan={handleRescan}
                     isSubmitting={createMutation.isPending}
@@ -632,6 +644,12 @@ export function PrescriptionPageScreen() {
                   transition={{ duration: 0.25 }}
                   className="space-y-1"
                 >
+                  {createError && (
+                    <div role="alert" className="mb-4 flex items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3">
+                      <AlertTriangle className="h-5 w-5 shrink-0 text-destructive" />
+                      <p className="text-sm text-destructive">{createError}</p>
+                    </div>
+                  )}
                   <div className="flex items-center gap-3 mb-6">
                     <h3 className="text-lg font-semibold text-secondary dark:text-white">
                       Tạo đơn thuốc
@@ -902,35 +920,47 @@ export function PrescriptionPageScreen() {
                         <p className="text-xs text-muted-foreground mb-1">Số lượng mỗi lần uống:</p>
                         {currentDrug.timingList.map((timing) => (
                           <div key={timing.timing} className="flex items-center gap-2">
-                            <span className="text-sm w-16">{TimingLabels[timing.timing as keyof typeof TimingLabels]}</span>
-                            <Input
-                              type="number"
-                              min={1}
-                              value={timing.quantity || ""}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setCurrentDrug({
+                            <span className="w-16 text-sm">{TimingLabels[timing.timing as keyof typeof TimingLabels]}</span>
+                            <div className="inline-flex items-center gap-1 rounded-lg border border-border/60 bg-background p-1">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                className="h-8 w-8 rounded-md"
+                                aria-label={`Giảm số lượng buổi ${TimingLabels[timing.timing as keyof typeof TimingLabels]}`}
+                                disabled={timing.quantity <= 1}
+                                onClick={() => setCurrentDrug({
                                   ...currentDrug,
                                   timingList: currentDrug.timingList.map(t =>
                                     t.timing === timing.timing
-                                      ? { ...t, quantity: val === "" ? 0 : parseInt(val) }
+                                      ? { ...t, quantity: Math.max(1, t.quantity - 1) }
                                       : t
                                   ),
-                                });
-                              }}
-                              onBlur={() => {
-                                setCurrentDrug({
+                                })}
+                              >
+                                <Minus className="h-4 w-4" aria-hidden="true" />
+                              </Button>
+                              <span aria-live="polite" className="min-w-8 text-center text-sm font-semibold tabular-nums">
+                                {timing.quantity}
+                              </span>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                className="h-8 w-8 rounded-md"
+                                aria-label={`Tăng số lượng buổi ${TimingLabels[timing.timing as keyof typeof TimingLabels]}`}
+                                onClick={() => setCurrentDrug({
                                   ...currentDrug,
                                   timingList: currentDrug.timingList.map(t =>
-                                    t.timing === timing.timing && (!t.quantity || t.quantity < 1)
-                                      ? { ...t, quantity: 1 }
+                                    t.timing === timing.timing
+                                      ? { ...t, quantity: t.quantity + 1 }
                                       : t
                                   ),
-                                });
-                              }}
-                              className="w-20 h-8"
-                              wrapperClassName="w-20 !h-8 !px-2"
-                            />
+                                })}
+                              >
+                                <Plus className="h-4 w-4" aria-hidden="true" />
+                              </Button>
+                            </div>
                             <span className="text-sm text-muted-foreground">
                               {MedicineFormLabels[currentDrug.medicineForm as keyof typeof MedicineFormLabels] || 'viên'}
                             </span>
@@ -1286,11 +1316,13 @@ export function PrescriptionPageScreen() {
                     >
                       <PrescriptionScanPreview
                         scannedData={patientScannedData}
+                        errorMessage={patientScanError}
                         showStorageNotice
                         showPatientEmailInput={false}
                         showCalendarOwnershipNote
                         calendarOwnershipNote={CALENDAR_OWNERSHIP_NOTE_TEXT}
                         onConfirm={async (editedData) => {
+                          setPatientScanError(null);
                           try {
                             const result = await createMutation.mutateAsync(editedData);
                             const prescription = (result as any).result || result;
@@ -1301,6 +1333,7 @@ export function PrescriptionPageScreen() {
                             }
                           } catch (err) {
                             console.error("Error creating prescription from scan:", err);
+                            setPatientScanError(prescriptionErrorMessage(err));
                           }
                         }}
                         onRescan={() => {

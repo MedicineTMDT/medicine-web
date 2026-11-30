@@ -20,12 +20,25 @@ const SUCCESS_CODES = [0, 1000];
 
 async function handleResponse<T>(response: Response): Promise<T> {
   const text = await response.text();
-  const data = text ? JSON.parse(text) : {};
+  let data: any = {};
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = { message: text };
+    }
+  }
+
+  const responseMessage =
+    (typeof data.message === "string" && data.message) ||
+    (typeof data.error?.message === "string" && data.error.message) ||
+    (typeof data.error === "string" && data.error) ||
+    "Yêu cầu không thành công. Vui lòng thử lại.";
 
   if (!response.ok) {
     const error: ApiError = {
       code: data.code ?? response.status,
-      message: data.message ?? "An unexpected error occurred",
+      message: responseMessage,
       result: data.result,
     };
     throw error;
@@ -34,7 +47,7 @@ async function handleResponse<T>(response: Response): Promise<T> {
   if (data.code !== undefined && !SUCCESS_CODES.includes(data.code)) {
     const error: ApiError = {
       code: data.code,
-      message: data.message ?? "An error occurred",
+      message: responseMessage,
       result: data.result,
     };
     throw error;

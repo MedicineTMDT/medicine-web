@@ -38,6 +38,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState, useEffect } from "react";
 import { PrescriptionCalendar } from "@/components/prescription/prescription-calendar";
+import { GoogleCalendarButton } from "@/components/prescription/google-calendar-button";
 import { MedicalSafetyNotice } from "@/components/shared/medical-safety-notice";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -217,6 +218,8 @@ export default function PrescriptionDetailPage() {
                   <Clock className="h-5 w-5" />
                   Lịch uống thuốc
                 </CardTitle>
+                <div className="flex w-full flex-col gap-3 sm:w-auto sm:items-end">
+                <GoogleCalendarButton prescriptionName={prescription.name} intakes={prescription.intakes || []} />
                 <div className="flex w-full items-center gap-1 rounded-lg border border-[var(--glass-border)] bg-muted/30 p-1 sm:w-auto dark:border-white/10">
                   <Button
                     variant="ghost"
@@ -246,6 +249,7 @@ export default function PrescriptionDetailPage() {
                     <LayoutList className="h-3.5 w-3.5" />
                     Danh sách
                   </Button>
+                </div>
                 </div>
               </CardHeader>
               <CardContent>
